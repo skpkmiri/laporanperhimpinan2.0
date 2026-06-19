@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Laporan Perhimpunan SKPK Miri</title>
+  
+  <!-- Memuatkan Tailwind CSS untuk gaya dan rekaan -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Memuatkan React & ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- Memuatkan Babel untuk menukar sintaks JSX di dalam browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Pemuatan SDK Firebase versi Compat stabil untuk kegunaan HTML Standalone -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+  <style>
+    /* Tetapan khas untuk paparan cetakan (Print) */
+    @media print {
+      @page { margin: 0; }
+      body {
+        margin: 1.5cm;
+        background-color: white !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100">
+  
+  <div id="root"></div>
+
+  <!-- Kod Aplikasi React -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // --- Ikon SVG Sebaris ---
+    const IconPrinter = ({ size = 18 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>;
+    const IconTrash2 = ({ size = 18 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>;
+    const IconPencil = ({ size = 18 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>;
+    const IconPlus = ({ size = 16 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>;
+    const IconSave = ({ size = 18 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>;
+    const IconHistory = ({ size = 18 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></svg>;
+    const IconEye = ({ size = 18 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>;
+
+    // --- Data Guru (Format Objek untuk Edit Mudah) ---
+    const initialKumpulanGuru = {
+      1: [{n: "Mohd Rafeeq bin Sulaiman", r: "(K)"}, {n: "Hilwa Hayati binti Mohamad Ajalan", r: ""}, {n: "Nur Azlin binti Norizan", r: ""}, {n: "Ting Yu Yong", r: ""}, {n: "Syaeeza Liana binti Ramli", r: ""}],
+      2: [{n: "Dliyana anak John", r: "(K)"}, {n: "Jeriah anak Simon", r: ""}, {n: "Aifa Nur Bestari binti Raduan", r: ""}, {n: "Hairol bin Ismail", r: ""}, {n: "Nur Fadzliah Amal binti Osman", r: ""}, {n: "Muhammad Zulhusaini bin Abdul Wahab", r: ""}],
+      3: [{n: "Ting Hua Ee", r: "(K)"}, {n: "Khairi bin Sahari", r: ""}, {n: "Teng Ru Yun", r: ""}, {n: "Mary Jane Amoi Umpang anak Daniel Mawat", r: ""}, {n: "Vanitha a/p Subramaniam", r: ""}],
+      4: [{n: "Zeprina anak Benik", r: "(K)"}, {n: "Jacqueline Tiong Hoe Ding", r: ""}, {n: "Nur Hidayu binti Yusop", r: ""}, {n: "Fazri bin Bakeri", r: ""}, {n: "Bryan anak Constant", r: ""}],
+      5: [{n: "Eifilisia Amber anak Mervin", r: "(K)"}, {n: "Sabariah binti Solhi", r: ""}, {n: "Jimmy anak Peter", r: ""}, {n: "Nurul Huda bte Mohd Ihwan", r: ""}, {n: "Wong Pick King", r: ""}, {n: "Christian Simon", r: ""}]
+    };
+
+    // --- Komponen Textarea auto-resize ---
+    const AutoResizeTextarea = ({ value, onChange, placeholder, className = "" }) => {
+      const textareaRef = useRef(null);
+      useEffect(() => {
+        if (textareaRef.current) {
+          textareaRef.current.style.height = 'auto';
+          textareaRef.current.style.height = textareaRef.current.scrollHeight + 'px';
+        }
+      }, [value]);
+      return (
+        <textarea
+          ref={textareaRef}
+          className={`w-full p-2.5 border border-slate-300 focus:border-blue-500 rounded-md print:border-none print:p-0 resize-none overflow-hidden outline-none bg-white transition-colors text-sm ${className}`}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          rows="1"
+        />
+      );
+    };
+
+    const pentadbirList = [
+      { nama: "AZIZ BIN TAHIR", jawatan: "GURU BESAR" },
+      { nama: "MOHAMAD ABIDIN BIN SIPEK", jawatan: "PK PENTADBIRAN" },
+      { nama: "LING MEE CHOO", jawatan: "PK HEM" },
+      { nama: "SALIHIN BIN AHMAD", jawatan: "PK KOKURIKULUM" }
+    ];
+
+    // --- Komponen Tandatangan ---
+    const SignaturePad = ({ onSave, currentSign }) => {
+      const canvasRef = useRef(null);
+      const [isDrawing, setIsDrawing] = useState(false);
+
+      const getCoordinates = (e) => {
+        const canvas = canvasRef.current;
+        const rect = canvas.getBoundingClientRect();
+        
+        let clientX, clientY;
+        if (e.touches && e.touches.length > 0) {
+          clientX = e.touches[0].clientX;
+          clientY = e.touches[0].clientY;
+        } else {
+          clientX = e.clientX;
+          clientY = e.clientY;
+        }
+
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+
+        return {
+          x: (clientX - rect.left) * scaleX,
+          y: (clientY - rect.top) * scaleY
+        };
+      };
+
+      const startDrawing = (e) => {
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext('2d');
+        const { x, y } = getCoordinates(e);
+        
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        setIsDrawing(true);
+      };
+
+      const draw = (e) => {
+        if (!isDrawing) return;
+        e.preventDefault(); 
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext('2d');
+        const { x, y } = getCoordinates(e);
+        
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      };
+
+      const stopDrawing = () => {
+        if (isDrawing) {
+          setIsDrawing(false);
+          onSave(canvasRef.current.toDataURL());
+        }
+      };
+
+      useEffect(() => {
+        const canvas = canvasRef.current;
+        if (canvas) {
+          const ctx = canvas.getContext('2d');
+          ctx.lineWidth = 2.5;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = '#0f172a';
+        }
+      }, []);
+
+      return (
+        <div className="flex flex-col gap-1 print:hidden w-full relative">
+          <div className="border-2 border-dashed border-slate-300 bg-slate-50 rounded-lg overflow-hidden relative">
+            {!currentSign && (
+              <span className="absolute inset-0 flex items-center justify-center text-slate-300 text-xs italic pointer-events-none">
+                Lukis tandatangan di sini
+              </span>
+            )}
+            <canvas
+              ref={canvasRef}
+              width={500}
+              height={200}
+              onMouseDown={startDrawing}
+              onMouseMove={draw}
+              onMouseUp={stopDrawing}
+              onMouseLeave={stopDrawing}
+              onTouchStart={startDrawing}
+              onTouchMove={draw}
+              onTouchEnd={stopDrawing}
+              className="cursor-crosshair touch-none w-full h-24 bg-transparent relative z-10"
+            />
+          </div>
+          <div className="flex justify-end">
+            <button onClick={() => {
+              const ctx = canvasRef.current.getContext('2d');
+              ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+              onSave(null);
+            }} className="text-red-500 hover:text-red-600 font-medium text-[10px]">Padam</button>
+          </div>
+        </div>
+      );
+    };
+
+    // --- Komponen Utama Aplikasi ---
+    function App() {
+      const [kumpulanGuru, setKumpulanGuru] = useState(initialKumpulanGuru);
+      const [tarikh, setTarikh] = useState(new Date().toISOString().split('T')[0]);
+      const [kumpulan, setKumpulan] = useState(1);
+      
+      const [disediakanOlehNama, setDisediakanOlehNama] = useState('');
+      const [disediakanOlehJawatan, setDisediakanOlehJawatan] = useState('Guru Bertugas Mingguan');
+      const [disemakOlehNama, setDisemakOlehNama] = useState(pentadbirList[0].nama);
+      const [disemakOlehJawatan, setDisemakOlehJawatan] = useState(pentadbirList[0].jawatan);
+      
+      const [signDisediakan, setSignDisediakan] = useState(null);
+      const [signDisemak, setSignDisemak] = useState(null);
+      
+      // State Previu Cetakan
+      const [isPreviewMode, setIsPreviewMode] = useState(false);
+
+      // State Pangkalan Data (Firebase)
+      const [rekodSimpanan, setRekodSimpanan] = useState([]);
+      const [isDbReady, setIsDbReady] = useState(false);
+
+      // State Kandungan
+      const [contentBicara, setContentBicara] = useState({ nama: '', tajuk: '', catatan: '' });
+      const [contentPerkongsian, setContentPerkongsian] = useState({ nama: '', tajuk: '', catatan: '' });
+      const [contentPK, setContentPK] = useState('');
+      const [contentGB, setContentGB] = useState('');
+      const [contentLain, setContentLain] = useState('');
+
+      // Integrasi Firebase Cloud Database dengan API Global Tradisional (Tanpa Dynamic Imports)
+      useEffect(() => {
+        let unsubscribe;
+        const initFirebase = () => {
+          try {
+            // Konfigurasi Firebase Anda
+            const firebaseConfig = {
+              apiKey: "AIzaSyAraICxsaFaEVpIt3_71Lxn9kUOscexc14",
+              authDomain: "laporanperhimpunan.firebaseapp.com",
+              projectId: "laporanperhimpunan",
+              storageBucket: "laporanperhimpunan.firebasestorage.app",
+              messagingSenderId: "680501192540",
+              appId: "1:680501192540:web:658ac095da29d4f43c8399",
+              measurementId: "G-M4VGHBLGN9"
+            };
+
+            // Memulakan aplikasi Firebase SDK menggunakan objek global 'firebase'
+            if (!firebase.apps.length) {
+              firebase.initializeApp(firebaseConfig);
+            }
+            const db = firebase.firestore();
+
+            // Sediakan API pembungkus yang serasi dengan kod sedia ada tanpa sebarang kenyataan 'import'
+            window.db = db;
+            window.firebaseAPI = {
+              collection: (firestoreInstance, collectionName) => firestoreInstance.collection(collectionName),
+              addDoc: async (collectionRef, data) => {
+                return await collectionRef.add(data);
+              },
+              deleteDoc: async (docRef) => {
+                return await docRef.delete();
+              },
+              doc: (firestoreInstance, collectionName, documentId) => firestoreInstance.collection(collectionName).doc(documentId)
+            };
+            
+            setIsDbReady(true);
+
+            // Memantau data langsung (Live Sync)
+            unsubscribe = db.collection("laporan_perhimpunan").onSnapshot((snapshot) => {
+              const records = snapshot.docs.map(d => ({ fbId: d.id, ...d.data() }));
+              // Menyusun rekod terbaru di atas
+              records.sort((a, b) => b.id - a.id);
+              setRekodSimpanan(records);
+            }, (error) => {
+               console.error("Firestore Error:", error);
+            });
+
+          } catch (error) {
+            console.error("Firebase Init Error:", error);
+          }
+        };
+        
+        initFirebase();
+
+        return () => {
+          if (unsubscribe) unsubscribe();
+        };
+      }, []);
+
+      useEffect(() => {
+        if(kumpulanGuru[kumpulan] && kumpulanGuru[kumpulan].length > 0) {
+           setDisediakanOlehNama(kumpulanGuru[kumpulan][0].n);
+        }
+      }, [kumpulan, kumpulanGuru]);
+
+      const handleAdminSelect = (e) => {
+        const index = e.target.value;
+        setDisemakOlehNama(pentadbirList[index].nama);
+        setDisemakOlehJawatan(pentadbirList[index].jawatan);
+      };
+
+      const clearForm = () => {
+        if (confirm('Adakah anda pasti mahu mengosongkan semua maklumat?')) {
+          setContentBicara({ nama: '', tajuk: '', catatan: '' });
+          setContentPerkongsian({ nama: '', tajuk: '', catatan: '' });
+          setContentPK('');
+          setContentGB('');
+          setContentLain('');
+          setSignDisediakan(null);
+          setSignDisemak(null);
+        }
+      };
+
+      // Simpan Ke Firebase
+      const handleSimpan = async () => {
+        if (!isDbReady || !window.firebaseAPI) {
+            alert("Pangkalan data awan belum sedia. Sila tunggu sebentar.");
+            return;
+        }
+
+        const dataBaru = {
+          id: Date.now(),
+          tarikh: tarikh,
+          kumpulan: kumpulan,
+          disediakanOleh: disediakanOlehNama,
+          contentBicara,
+          contentPerkongsian,
+          contentPK,
+          contentGB,
+          contentLain,
+          disemakOlehNama,
+          disemakOlehJawatan,
+          signDisediakan,
+          signDisemak,
+          ahliGroup: kumpulanGuru[kumpulan]
+        };
+        
+        try {
+            await window.firebaseAPI.addDoc(window.firebaseAPI.collection(window.db, "laporan_perhimpunan"), dataBaru);
+            alert("✅ Laporan telah berjaya disimpan ke pangkalan data awan Firebase.");
+        } catch (error) {
+            alert("Ralat Firebase: Sila pastikan Rules database membenarkan penulisan. " + error.message);
+        }
+      };
+
+      const scrollToRekod = () => {
+        if (rekodSimpanan.length === 0) {
+          alert("Tiada rekod laporan buat masa ini. Sila simpan laporan terlebih dahulu.");
+        } else {
+          document.getElementById('bahagian-rekod')?.scrollIntoView({ behavior: 'smooth' });
+        }
+      };
+
+      const handleViewRekod = (rekod) => {
+        setTarikh(rekod.tarikh);
+        setKumpulan(rekod.kumpulan);
+        setDisediakanOlehNama(rekod.disediakanOleh);
+        setContentBicara(rekod.contentBicara);
+        setContentPerkongsian(rekod.contentPerkongsian);
+        setContentPK(rekod.contentPK);
+        setContentGB(rekod.contentGB);
+        setContentLain(rekod.contentLain);
+        setDisemakOlehNama(rekod.disemakOlehNama);
+        setDisemakOlehJawatan(rekod.disemakOlehJawatan);
+        setSignDisediakan(rekod.signDisediakan);
+        setSignDisemak(rekod.signDisemak);
+        
+        if(rekod.ahliGroup) {
+           setKumpulanGuru(prev => ({ ...prev, [rekod.kumpulan]: rekod.ahliGroup }));
+        }
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        setIsPreviewMode(true);
+      };
+
+      // Padam dari Firebase
+      const handleDeleteRekod = async (fbId) => {
+        if (confirm("Adakah anda pasti mahu memadam rekod ini secara kekal dari awan?")) {
+            try {
+                await window.firebaseAPI.deleteDoc(window.firebaseAPI.doc(window.db, "laporan_perhimpunan", fbId));
+            } catch (error) {
+                alert("Ralat memadam data: " + error.message);
+            }
+        }
+      };
+
+      const updateAhli = (index, field, value) => {
+        const newGroup = [...kumpulanGuru[kumpulan]];
+        newGroup[index][field] = value;
+        setKumpulanGuru({ ...kumpulanGuru, [kumpulan]: newGroup });
+      };
+
+      const addAhli = () => {
+        setKumpulanGuru({
+          ...kumpulanGuru,
+          [kumpulan]: [...kumpulanGuru[kumpulan], { n: "", r: "" }]
+        });
+      };
+
+      const removeAhli = (index) => {
+        const newGroup = kumpulanGuru[kumpulan].filter((_, i) => i !== index);
+        setKumpulanGuru({ ...kumpulanGuru, [kumpulan]: newGroup });
+      };
+
+      const getHariBM = (tarikhStr) => {
+        if (!tarikhStr) return '';
+        const days = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
+        const date = new Date(tarikhStr);
+        return days[date.getDay()];
+      };
+      const formatTarikhBM = (tarikhStr) => {
+        if (!tarikhStr) return '';
+        const date = new Date(tarikhStr);
+        const months = ["Januari", "Februari", "Mac", "April", "Mei", "Jun", "Julai", "Ogos", "September", "Oktober", "November", "Disember"];
+        return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+      };
+
+      // ==========================================
+      // VIEW: WEB LAYOUT
+      // ==========================================
+      const webViewContent = (
+        <div className="max-w-4xl mx-auto print:hidden pb-24">
+          
+          {/* Header Aplikasi (Top Bar) dengan LOGO BAHARU */}
+          <div className="flex flex-col md:flex-row justify-between items-center bg-white p-4 rounded-xl shadow-sm mb-6 border border-slate-200">
+            <div className="flex items-center gap-3 mb-4 md:mb-0">
+              <img 
+                src="logo sekurah.jpg" 
+                alt="Logo Sekolah" 
+                className="w-10 h-10 object-contain"
+                onError={(e) => { e.target.style.display='none' }} 
+              />
+              <h2 className="font-bold text-lg text-slate-800">Sistem Laporan Perhimpunan</h2>
+            </div>
+            
+            <div className="flex flex-wrap justify-center gap-2">
+              <button onClick={clearForm} className="p-2.5 text-red-500 bg-red-50 hover:bg-red-100 rounded-lg transition-colors" title="Kosongkan Data">
+                <IconTrash2 />
+              </button>
+              <button onClick={handleSimpan} className={`flex items-center gap-1.5 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors ${isDbReady ? 'bg-green-600 hover:bg-green-700' : 'bg-slate-400 cursor-not-allowed'}`}>
+                <IconSave size={16} /> Simpan
+              </button>
+              <button onClick={scrollToRekod} className="flex items-center gap-1.5 bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-purple-700 transition-colors">
+                <IconHistory size={16} /> Rekod
+              </button>
+              <button onClick={() => { setIsPreviewMode(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="flex items-center gap-1.5 bg-sky-500 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-sky-600 transition-colors">
+                <IconEye size={16} /> Lihat
+              </button>
+              <button onClick={() => window.print()} className="flex items-center gap-1.5 bg-slate-100 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium border border-slate-200 hover:bg-slate-200 transition-colors">
+                <IconPrinter size={16} /> Cetak
+              </button>
+            </div>
+          </div>
+
+          {/* Kad 1: Maklumat Asas & Senarai Ahli */}
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-6">
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 uppercase mb-2">Tarikh</label>
+                <div className="flex items-center gap-2">
+                  <input type="date" value={tarikh} onChange={e => setTarikh(e.target.value)} className="w-full border border-slate-300 p-2.5 rounded-lg text-sm outline-none focus:border-blue-500" />
+                  <span className="bg-slate-100 text-slate-600 px-3 py-2.5 rounded-lg text-sm font-medium border border-slate-200 w-24 text-center">
+                    {getHariBM(tarikh)}
+                  </span>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 uppercase mb-2">Kumpulan Bertugas</label>
+                <select value={kumpulan} onChange={e => setKumpulan(Number(e.target.value))} className="w-full border border-slate-300 p-2.5 rounded-lg text-sm outline-none focus:border-blue-500">
+                  {[1, 2, 3, 4, 5].map(num => <option key={num} value={num}>Kumpulan {num}</option>)}
+                </select>
+              </div>
+            </div>
+
+            {/* Senarai Ahli Kumpulan (Boleh Edit) */}
+            <div>
+              <div className="flex justify-between items-center mb-3 border-b border-slate-100 pb-2">
+                <label className="text-xs font-semibold text-slate-500 uppercase">Ahli-ahli Kumpulan Bertugas</label>
+                <button onClick={addAhli} className="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-1">
+                  <IconPlus size={14} /> Tambah Ahli
+                </button>
+              </div>
+              
+              <div className="space-y-2">
+                {kumpulanGuru[kumpulan].map((ahli, idx) => (
+                  <div key={idx} className="flex items-center gap-3">
+                    <span className="text-sm font-medium text-slate-400 w-4 text-right">{idx + 1}.</span>
+                    <input 
+                      type="text" 
+                      value={ahli.n} 
+                      onChange={(e) => updateAhli(idx, 'n', e.target.value)}
+                      placeholder="Nama guru" 
+                      className="flex-1 border border-slate-300 p-2 rounded-md text-sm outline-none focus:border-blue-500"
+                    />
+                    <input 
+                      type="text" 
+                      value={ahli.r} 
+                      onChange={(e) => updateAhli(idx, 'r', e.target.value)}
+                      placeholder="Peranan cth: (K)" 
+                      className="w-24 border border-slate-300 p-2 rounded-md text-sm outline-none focus:border-blue-500"
+                    />
+                    <button onClick={() => removeAhli(idx)} className="text-red-400 hover:text-red-600 p-1">
+                      <IconTrash2 size={16} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+          </div>
+
+          {/* Kad 2: Pengisian Sesi */}
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-6">
+            <h3 className="font-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">Pengisian Sesi Perhimpunan</h3>
+            
+            <div className="space-y-4">
+              <div className="border border-slate-200 rounded-lg p-4 bg-slate-50/50">
+                <h4 className="text-sm font-semibold text-slate-700 mb-3">1. Bicara Guru</h4>
+                <div className="space-y-2.5">
+                  <input type="text" value={contentBicara.nama} onChange={e => setContentBicara({...contentBicara, nama: e.target.value})} placeholder="Nama Guru" className="w-full border border-slate-300 p-2.5 rounded-md text-sm outline-none focus:border-blue-500" />
+                  <input type="text" value={contentBicara.tajuk} onChange={e => setContentBicara({...contentBicara, tajuk: e.target.value})} placeholder="Tajuk" className="w-full border border-slate-300 p-2.5 rounded-md text-sm outline-none focus:border-blue-500" />
+                  <AutoResizeTextarea value={contentBicara.catatan} onChange={e => setContentBicara({...contentBicara, catatan: e.target.value})} placeholder="Catatan..." />
+                </div>
+              </div>
+
+              <div className="border border-slate-200 rounded-lg p-4 bg-slate-50/50">
+                <h4 className="text-sm font-semibold text-slate-700 mb-3">2. Perkongsian Murid</h4>
+                <div className="space-y-2.5">
+                  <input type="text" value={contentPerkongsian.nama} onChange={e => setContentPerkongsian({...contentPerkongsian, nama: e.target.value})} placeholder="Nama Murid" className="w-full border border-slate-300 p-2.5 rounded-md text-sm outline-none focus:border-blue-500" />
+                  <input type="text" value={contentPerkongsian.tajuk} onChange={e => setContentPerkongsian({...contentPerkongsian, tajuk: e.target.value})} placeholder="Tajuk" className="w-full border border-slate-300 p-2.5 rounded-md text-sm outline-none focus:border-blue-500" />
+                  <AutoResizeTextarea value={contentPerkongsian.catatan} onChange={e => setContentPerkongsian({...contentPerkongsian, catatan: e.target.value})} placeholder="Catatan..." />
+                </div>
+              </div>
+
+              <div className="border border-slate-200 rounded-lg p-4 bg-slate-50/50">
+                <h4 className="text-sm font-semibold text-slate-700 mb-2">3. Ucapan Penolong Kanan</h4>
+                <AutoResizeTextarea value={contentPK} onChange={e => setContentPK(e.target.value)} placeholder="Catatan..." />
+              </div>
+              <div className="border border-slate-200 rounded-lg p-4 bg-slate-50/50">
+                <h4 className="text-sm font-semibold text-slate-700 mb-2">4. Ucapan Guru Besar</h4>
+                <AutoResizeTextarea value={contentGB} onChange={e => setContentGB(e.target.value)} placeholder="Catatan..." />
+              </div>
+              <div className="border border-slate-200 rounded-lg p-4 bg-slate-50/50">
+                <h4 className="text-sm font-semibold text-slate-700 mb-2">5. Lain-lain</h4>
+                <AutoResizeTextarea value={contentLain} onChange={e => setContentLain(e.target.value)} placeholder="Catatan..." />
+              </div>
+            </div>
+          </div>
+
+          {/* Kad 3: Tandatangan */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+              <label className="block text-xs font-semibold text-slate-500 uppercase mb-3 border-b border-slate-100 pb-2">Disediakan oleh:</label>
+              <div className="space-y-3">
+                <select value={disediakanOlehNama} onChange={e => setDisediakanOlehNama(e.target.value)} className="w-full border border-slate-300 p-2.5 rounded-lg text-sm outline-none focus:border-blue-500 font-medium">
+                  {kumpulanGuru[kumpulan].map((ahli, i) => (
+                    ahli.n && <option key={i} value={ahli.n}>{ahli.n}</option>
+                  ))}
+                </select>
+                <input type="text" value={disediakanOlehJawatan} onChange={e => setDisediakanOlehJawatan(e.target.value)} placeholder="Jawatan" className="w-full border border-slate-300 p-2.5 rounded-lg text-sm outline-none focus:border-blue-500" />
+                <div className="pt-2">
+                  <p className="text-[10px] text-slate-400 mb-1">Ruang Tandatangan Digital (Pilihan)</p>
+                  <SignaturePad onSave={setSignDisediakan} currentSign={signDisediakan} />
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+              <label className="block text-xs font-semibold text-slate-500 uppercase mb-3 border-b border-slate-100 pb-2">Disemak oleh:</label>
+              <div className="space-y-3">
+                <select onChange={handleAdminSelect} value={pentadbirList.findIndex(p => p.nama === disemakOlehNama)} className="w-full border border-slate-300 p-2.5 rounded-lg text-sm outline-none focus:border-blue-500 font-medium text-slate-700">
+                  <option disabled>-- PILIH PENYEMAK --</option>
+                  {pentadbirList.map((p, i) => (
+                    <option key={i} value={i}>{p.nama} ({p.jawatan})</option>
+                  ))}
+                </select>
+                <input type="text" value={disemakOlehJawatan} onChange={e => setDisemakOlehJawatan(e.target.value)} placeholder="Jawatan" className="w-full border border-slate-300 p-2.5 rounded-lg text-sm outline-none focus:border-blue-500" />
+                <div className="pt-2">
+                  <p className="text-[10px] text-slate-400 mb-1">Ruang Tandatangan Digital (Pilihan)</p>
+                  <SignaturePad onSave={setSignDisemak} currentSign={signDisemak} />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Arkib Sejarah (Hanya pada skrin) */}
+          {rekodSimpanan.length > 0 && (
+            <div id="bahagian-rekod" className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mt-12 scroll-mt-6">
+              <div className="flex items-center justify-between mb-4 border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2 text-blue-700">
+                  <IconHistory size={20} />
+                  <h3 className="font-bold text-sm">Arkib Rekod Laporan (Awan Firebase)</h3>
+                </div>
+                <span className="text-[10px] text-green-700 bg-green-100 px-2 py-1 rounded font-bold border border-green-200">Cloud Sync Aktif</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wider">
+                      <th className="p-3 text-left rounded-l-lg">Tarikh / Hari</th>
+                      <th className="p-3 text-left">Kumpulan</th>
+                      <th className="p-3 text-left">Penyedia</th>
+                      <th className="p-3 text-center rounded-r-lg">Tindakan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {rekodSimpanan.map((rekod) => (
+                      <tr key={rekod.fbId} className="hover:bg-slate-50 transition-colors">
+                        <td className="p-3 font-medium whitespace-nowrap text-slate-700">
+                          {formatTarikhBM(rekod.tarikh)} <span className="text-slate-400 font-normal">({getHariBM(rekod.tarikh)})</span>
+                        </td>
+                        <td className="p-3 whitespace-nowrap font-medium text-slate-600">Kump. {rekod.kumpulan}</td>
+                        <td className="p-3 text-slate-600">{rekod.disediakanOleh}</td>
+                        <td className="p-3">
+                          <div className="flex justify-center gap-2">
+                            <button onClick={() => handleViewRekod(rekod)} className="flex items-center gap-1 bg-blue-50 text-blue-600 px-3 py-1.5 rounded-md hover:bg-blue-100 transition-colors text-xs font-medium">
+                              <IconEye size={14} /> Lihat Data
+                            </button>
+                            <button onClick={() => handleDeleteRekod(rekod.fbId)} className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors" title="Padam Kekal dari Firebase">
+                              <IconTrash2 size={14} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+
+      // ==========================================
+      // VIEW: PRINT LAYOUT
+      // ==========================================
+      const printViewContent = (
+        <div className={`w-full text-black bg-white ${isPreviewMode ? 'block max-w-4xl mx-auto p-10 md:p-14 shadow-2xl rounded-sm mb-12 mt-4' : 'hidden print:block'}`}>
+          
+          {/* Header Rasmi LOGO BAHARU */}
+          <div className="flex flex-col items-center mb-6 border-b-2 border-black pb-4 relative">
+            <img 
+              src="logo sekurah.jpg" 
+              alt="Logo Sekolah" 
+              className="w-20 h-20 object-contain absolute left-0 top-0"
+              onError={(e) => { e.target.style.display='none' }}
+            />
+            <div className="text-center w-full px-24">
+              <h1 className="text-xl font-bold uppercase tracking-wide">
+                Sekolah Kebangsaan Pendidikan Khas Miri
+              </h1>
+              <h2 className="text-lg font-semibold mt-1 underline uppercase">
+                Laporan Perhimpunan Mingguan
+              </h2>
+            </div>
+          </div>
+
+          <div className="mb-6 space-y-2 text-sm">
+            <div className="flex">
+              <span className="w-40 font-semibold">Tarikh / Hari:</span>
+              <span>{formatTarikhBM(tarikh)} ({getHariBM(tarikh)})</span>
+            </div>
+            <div className="flex">
+              <span className="w-40 font-semibold">Kumpulan Bertugas:</span>
+              <span>Kumpulan {kumpulan}</span>
+            </div>
+            <div className="mt-2">
+              <span className="font-semibold block mb-1">Ahli-ahli Kumpulan Bertugas:</span>
+              <ol className="list-decimal list-outside ml-6 space-y-0.5">
+                {kumpulanGuru[kumpulan].map((ahli, index) => (
+                  ahli.n && <li key={index} className="pl-1">{ahli.n} {ahli.r}</li>
+                ))}
+              </ol>
+            </div>
+          </div>
+
+          {/* Jadual Pengisian Cetakan */}
+          <div className="mb-10 text-sm">
+            <h3 className="font-semibold mb-2">Pengisian Sesi Perhimpunan:</h3>
+            <table className="w-full border-collapse border border-black">
+              <thead>
+                <tr className="bg-gray-100">
+                  <th className="border border-black px-2 py-1.5 text-center w-10">No.</th>
+                  <th className="border border-black px-3 py-1.5 text-left w-1/4">Agenda</th>
+                  <th className="border border-black px-3 py-1.5 text-left">Kandungan</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="border border-black px-2 py-2 text-center align-top font-medium">1</td>
+                  <td className="border border-black px-3 py-2 align-top font-semibold">Bicara Guru</td>
+                  <td className="border border-black px-3 py-2">
+                    <p><span className="font-semibold">Nama guru:</span> {contentBicara.nama || "-"}</p>
+                    <p><span className="font-semibold">Tajuk:</span> {contentBicara.tajuk || "-"}</p>
+                    <p className="mt-1"><span className="font-semibold">Catatan:</span> {contentBicara.catatan}</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td className="border border-black px-2 py-2 text-center align-top font-medium">2</td>
+                  <td className="border border-black px-3 py-2 align-top font-semibold">Perkongsian Murid</td>
+                  <td className="border border-black px-3 py-2">
+                    <p><span className="font-semibold">Nama murid:</span> {contentPerkongsian.nama || "-"}</p>
+                    <p><span className="font-semibold">Tajuk:</span> {contentPerkongsian.tajuk || "-"}</p>
+                    <p className="mt-1"><span className="font-semibold">Catatan:</span> {contentPerkongsian.catatan}</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td className="border border-black px-2 py-2 text-center align-top font-medium">3</td>
+                  <td className="border border-black px-3 py-2 align-top font-semibold">Ucapan Penolong Kanan</td>
+                  <td className="border border-black px-3 py-2 whitespace-pre-wrap">{contentPK}</td>
+                </tr>
+                <tr>
+                  <td className="border border-black px-2 py-2 text-center align-top font-medium">4</td>
+                  <td className="border border-black px-3 py-2 align-top font-semibold">Ucapan Guru Besar</td>
+                  <td className="border border-black px-3 py-2 whitespace-pre-wrap">{contentGB}</td>
+                </tr>
+                <tr>
+                  <td className="border border-black px-2 py-2 text-center align-top font-medium">5</td>
+                  <td className="border border-black px-3 py-2 align-top font-semibold">Lain-lain</td>
+                  <td className="border border-black px-3 py-2 whitespace-pre-wrap">{contentLain}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Tandatangan Cetakan */}
+          <div className="flex justify-between mt-12 break-inside-avoid text-sm">
+            <div className="w-64 text-center">
+              <p className="text-left font-medium mb-12">Disediakan oleh:</p>
+              <div className="h-16 flex items-end justify-center border-b border-black mb-1 relative">
+                {signDisediakan && <img src={signDisediakan} alt="Sign" className="absolute bottom-0 max-h-16 object-contain" />}
+              </div>
+              <p className="font-bold uppercase">({disediakanOlehNama || '................................'})</p>
+              <p className="mt-0.5">{disediakanOlehJawatan}</p>
+            </div>
+
+            <div className="w-64 text-center">
+              <p className="text-left font-medium mb-12">Disemak oleh:</p>
+              <div className="h-16 flex items-end justify-center border-b border-black mb-1 relative">
+                {signDisemak && <img src={signDisemak} alt="Sign" className="absolute bottom-0 max-h-16 object-contain" />}
+              </div>
+              <p className="font-bold uppercase">({disemakOlehNama || '................................'})</p>
+              <p className="mt-0.5">{disemakOlehJawatan}</p>
+            </div>
+          </div>
+
+        </div>
+      );
+
+      return (
+        <React.Fragment>
+          {/* Panel Kawalan Previu */}
+          {isPreviewMode && (
+            <div className="max-w-4xl mx-auto flex flex-col md:flex-row justify-between items-center bg-slate-800 text-white p-4 rounded-xl shadow-lg mt-6 mb-2 print:hidden">
+              <div className="flex items-center gap-2 mb-4 md:mb-0">
+                <IconEye size={20} className="text-sky-400" />
+                <h2 className="font-bold text-sm">Mod Previu Cetakan Laporan</h2>
+              </div>
+              <div className="flex gap-2">
+                <button onClick={() => setIsPreviewMode(false)} className="flex items-center gap-1.5 bg-slate-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-500 transition-colors">
+                  <IconPencil size={16} /> Kembali Edit
+                </button>
+                <button onClick={() => window.print()} className="flex items-center gap-1.5 bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-500 transition-colors">
+                  <IconPrinter size={16} /> Cetak Sekarang
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className={isPreviewMode ? "hidden" : "block"}>
+            {webViewContent}
+          </div>
+          
+          {printViewContent}
+        </React.Fragment>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
