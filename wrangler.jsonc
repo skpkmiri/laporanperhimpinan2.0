@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "laporanperhimpinan20",
+  "compatibility_date": "2026-06-19",
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "LAPORAN PERHIMPUNAN"
+  },
+  "compatibility_flags": [
+    "nodejs_compat"
+  ]
+}
